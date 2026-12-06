@@ -213,6 +213,9 @@ release with [finalize-stmt](#finalize-stmt).")
   (private stmt-init)
   (hidden stmt-init)
   (register stmt-init (Fn [] Stmt) "SQLite3_stmt_init")
+  (private stmt-null?)
+  (hidden stmt-null?)
+  (register stmt-null? (Fn [&Stmt] Bool) "SQLite3_stmt_is_null")
   (private errmsg)
   (hidden errmsg)
   (register errmsg (Fn [&SQLite] String) "SQLite3_errmsg_c")
@@ -227,11 +230,17 @@ release with [finalize-stmt](#finalize-stmt).")
 
   (doc prepare "prepares a SQL statement for repeated execution via
 [exec-prepared](#exec-prepared). Release with [finalize-stmt](#finalize-stmt)
-when done.")
+when done.
+
+SQL that holds no statement, such as `\"\"` or a lone comment, gives a
+`Result.Error`.")
   (defn prepare [db sql]
     (let [stmt (stmt-init)
           res (prepare- db (cstr sql) &stmt)]
-      (if (= res sql_ok) (Result.Success stmt) (Result.Error (errmsg db)))))
+      (cond
+        (/= res sql_ok) (Result.Error (errmsg db))
+        (stmt-null? &stmt) (Result.Error @"no SQL statement to prepare")
+        (Result.Success stmt))))
 
   (doc exec-prepared "executes a prepared statement with the given parameters.
 Automatically resets the statement afterward for reuse.")
