@@ -6,6 +6,13 @@
   (Result.expect (SQLite3.open ":memory:")
                  "test setup failed: could not open :memory: db"))
 
+(defn try-prepare [sql]
+  (let-do [db (open-memory)
+           r (Result.map (SQLite3.prepare &db sql)
+                         &(fn [stmt] (SQLite3.finalize-stmt stmt)))]
+    (SQLite3.close db)
+    r))
+
 (deftest test
   (assert-true test
     (Result.success? &(SQLite3.open ":memory:"))
@@ -373,6 +380,30 @@
         (SQLite3.close db)
         (Result.error? &r)))
     "prepare fails for invalid SQL")
+
+  (assert-equal test
+    &(Result.Error @"no SQL statement to prepare")
+    &(try-prepare "")
+    "prepare fails for an empty string")
+
+  (assert-equal test
+    &(Result.Error @"no SQL statement to prepare")
+    &(try-prepare " \t\n ")
+    "prepare fails for whitespace-only SQL")
+
+  (assert-equal test
+    &(Result.Error @"no SQL statement to prepare")
+    &(try-prepare "-- note")
+    "prepare fails for comment-only SQL")
+
+  (assert-equal test
+    &(Result.Success [[(SQLite3.Type.Integer 1l)]])
+    &(let [db (open-memory)]
+      (let-do [r (SQLite3.with-prepared [stmt &db "-- c\nSELECT 1"]
+                                        (SQLite3.exec-prepared &stmt &[]))]
+        (SQLite3.close db)
+        r))
+    "prepare runs a statement after a leading comment")
 
   (assert-equal test
     &(Result.Success [[(SQLite3.Type.Integer 42l)]])

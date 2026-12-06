@@ -366,6 +366,10 @@ Stmt SQLite3_stmt_init() {
   return res;
 }
 
+bool SQLite3_stmt_is_null(Stmt* stmt) {
+  return !stmt->handle;
+}
+
 int SQLite3_prepare_c(SQLite* db, const char* sql, Stmt* stmt) {
   return sqlite3_prepare_v2(db->handle, sql, -1, &stmt->handle, NULL);
 }
